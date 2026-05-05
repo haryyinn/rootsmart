@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RootSmart – Smart Self-Sustaining Pot</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0d1f14;font-family:'Segoe UI',sans-serif;color:#e8f5e9;overflow:hidden;}
+  #canvas-container{position:fixed;inset:0;}
+  canvas{display:block;}
+
+  /* Top Bar */
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 28px;background:rgba(13,31,20,0.85);
+    backdrop-filter:blur(12px);border-bottom:1px solid rgba(76,175,80,0.25);}
+  #topbar .logo{display:flex;align-items:center;gap:10px;}
+  #topbar .logo svg{width:32px;height:32px;}
+  #topbar h1{font-size:1.4rem;font-weight:700;letter-spacing:2px;color:#a5d6a7;}
+  #topbar .tagline{font-size:.75rem;color:#66bb6a;letter-spacing:1px;}
+  #nav-pills{display:flex;gap:8px;}
+  .pill{padding:6px 16px;border-radius:20px;font-size:.8rem;cursor:pointer;border:1px solid rgba(76,175,80,0.4);
+    background:rgba(76,175,80,0.08);color:#a5d6a7;transition:all .2s;}
+  .pill:hover,.pill.active{background:#388e3c;color:#fff;border-color:#4caf50;}
+
+  /* Left Panel */
+  #left-panel{position:fixed;left:20px;top:80px;z-index:10;width:210px;
+    background:rgba(13,31,20,0.82);backdrop-filter:blur(10px);
+    border:1px solid rgba(76,175,80,0.2);border-radius:16px;padding:18px;}
+  #left-panel h3{font-size:.75rem;letter-spacing:2px;color:#66bb6a;margin-bottom:14px;text-transform:uppercase;}
+  .layer-item{display:flex;align-items:center;gap:10px;padding:9px 0;
+    border-bottom:1px solid rgba(76,175,80,0.1);cursor:pointer;transition:all .2s;}
+  .layer-item:last-child{border-bottom:none;}
+  .layer-item:hover .layer-label{color:#a5d6a7;}
+  .layer-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .layer-label{font-size:.8rem;color:#81c784;}
+  .layer-sub{font-size:.68rem;color:#4a7c4e;margin-top:2px;}
+
+  /* Right Panel – Sensor */
+  #right-panel{position:fixed;right:20px;top:80px;z-index:10;width:230px;
+    background:rgba(13,31,20,0.82);backdrop-filter:blur(10px);
+    border:1px solid rgba(76,175,80,0.2);border-radius:16px;padding:18px;}
+  #right-panel h3{font-size:.75rem;letter-spacing:2px;color:#66bb6a;margin-bottom:14px;text-transform:uppercase;}
+  .sensor-row{margin-bottom:14px;}
+  .sensor-label{font-size:.72rem;color:#81c784;margin-bottom:4px;display:flex;justify-content:space-between;}
+  .sensor-val{font-weight:700;color:#a5d6a7;}
+  .bar-bg{height:6px;border-radius:3px;background:rgba(76,175,80,0.15);}
+  .bar-fill{height:6px;border-radius:3px;background:linear-gradient(90deg,#2e7d32,#66bb6a);transition:width 1s ease;}
+  .status-badge{display:inline-flex;align-items:center;gap:5px;
+    background:rgba(56,142,60,0.2);border:1px solid #388e3c;
+    border-radius:12px;padding:4px 10px;font-size:.72rem;color:#81c784;margin-top:6px;}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:#4caf50;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  /* Bottom Controls */
+  #controls{position:fixed;bottom:44px;left:50%;transform:translateX(-50%);
+    z-index:10;display:flex;gap:10px;}
+  .ctrl-btn{padding:10px 22px;border-radius:25px;font-size:.82rem;cursor:pointer;
+    border:1px solid rgba(76,175,80,0.4);background:rgba(13,31,20,0.9);
+    color:#a5d6a7;backdrop-filter:blur(8px);transition:all .25s;letter-spacing:.5px;}
+  .ctrl-btn:hover,.ctrl-btn.on{background:#2e7d32;color:#fff;border-color:#4caf50;
+    box-shadow:0 0 18px rgba(76,175,80,0.35);}
+
+  /* Tooltip */
+  #tooltip{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);
+    background:rgba(46,125,50,0.9);color:#fff;padding:8px 18px;
+    border-radius:20px;font-size:.78rem;z-index:20;pointer-events:none;
+    opacity:0;transition:opacity .3s;letter-spacing:.5px;}
+  #tooltip.show{opacity:1;}
+
+  /* Nutrient badge */
+  #nutrient-info{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);
+    background:rgba(13,31,20,0.92);border:1px solid rgba(76,175,80,0.3);
+    border-radius:14px;padding:14px 22px;z-index:20;
+    display:none;text-align:center;backdrop-filter:blur(8px);}
+  #nutrient-info h4{color:#a5d6a7;font-size:.85rem;margin-bottom:8px;}
+  .nutrient-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .chip{padding:4px 12px;border-radius:12px;font-size:.72rem;font-weight:600;}
+
+  /* How It Works Walkthrough */
+  #walkthrough{position:fixed;top:50%;right:260px;transform:translateY(-50%);
+    z-index:15;display:none;width:260px;}
+  .step-card{background:rgba(13,31,20,0.93);border:1px solid rgba(76,175,80,0.25);
+    border-radius:14px;padding:16px;margin-bottom:10px;
+    backdrop-filter:blur(10px);transition:all .3s;cursor:default;}
+  .step-card.active{border-color:#4caf50;box-shadow:0 0 20px rgba(76,175,80,0.2);}
+  .step-card.active .step-num{background:#2e7d32;}
+  .step-num{display:inline-flex;align-items:center;justify-content:center;
+    width:22px;height:22px;border-radius:50%;background:rgba(76,175,80,0.2);
+    font-size:.7rem;font-weight:700;color:#a5d6a7;margin-right:8px;flex-shrink:0;}
+  .step-title{font-size:.8rem;font-weight:600;color:#a5d6a7;}
+  .step-desc{font-size:.7rem;color:#4a7c4e;margin-top:5px;line-height:1.5;}
+  #walk-nav{display:flex;justify-content:center;gap:8px;margin-top:4px;}
+  .wnav{padding:5px 14px;border-radius:12px;font-size:.75rem;cursor:pointer;
+    border:1px solid rgba(76,175,80,0.35);background:rgba(76,175,80,0.08);
+    color:#81c784;transition:all .2s;}
+  .wnav:hover{background:#2e7d32;color:#fff;}
+
+  /* Footer */
+  #footer{position:fixed;bottom:0;left:0;right:0;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:7px 28px;background:rgba(13,31,20,0.88);
+    backdrop-filter:blur(10px);border-top:1px solid rgba(76,175,80,0.15);
+    font-size:.68rem;color:#4a7c4e;}
+  #footer .f-group{color:#66bb6a;font-weight:600;letter-spacing:.5px;}
+  #footer .f-tech{display:flex;gap:14px;}
+  .f-badge{padding:2px 8px;border-radius:8px;background:rgba(76,175,80,0.1);
+    border:1px solid rgba(76,175,80,0.2);color:#81c784;}
+</style>
+</head>
+<body>
+<div id="canvas-container"><canvas id="c"></canvas></div>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="20" r="19" stroke="#4caf50" stroke-width="1.5"/>
+      <path d="M20 32 C20 32 12 26 12 18 C12 13.5 15.5 10 20 10 C24.5 10 28 13.5 28 18 C28 26 20 32 20 32Z" fill="#2e7d32" opacity=".7"/>
+      <path d="M20 10 C20 10 20 22 20 32" stroke="#81c784" stroke-width="1.2"/>
+      <path d="M20 18 C20 18 16 14 13 15" stroke="#81c784" stroke-width="1" stroke-linecap="round"/>
+      <path d="M20 21 C20 21 24 17 27 18" stroke="#81c784" stroke-width="1" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <h1>ROOTSMART</h1>
+      </div>
+      <div class="tagline">INTELLIGENT SELF-SUSTAINING POT</div>
+    </div>
+  </div>
+  <div id="nav-pills">
+    <div class="pill active" onclick="setView('product',this)">Product</div>
+    <div class="pill" onclick="setView('tech',this)">Technology</div>
+    <div class="pill" onclick="setView('app',this)">App</div>
+  </div>
+</div>
+
+<!-- Left Panel – Layers -->
+<div id="left-panel">
+  <h3>Product Layers</h3>
+  <div class="layer-item" onclick="focusLayer(0)">
+    <div class="layer-dot" style="background:#4caf50"></div>
+    <div><div class="layer-label">🌿 Plant Zone</div><div class="layer-sub">Soil · Roots · Sensors</div></div>
+  </div>
+  <div class="layer-item" onclick="focusLayer(1)">
+    <div class="layer-dot" style="background:#29b6f6"></div>
+    <div><div class="layer-label">🧬 Semi-Permeable Membrane</div><div class="layer-sub">Osmotic nutrient transfer</div></div>
+  </div>
+  <div class="layer-item" onclick="focusLayer(2)">
+    <div class="layer-dot" style="background:#ff8f00"></div>
+    <div><div class="layer-label">💊 Nutrient Cartridge</div><div class="layer-sub">Solid nutrient + moisture pods</div></div>
+  </div>
+  <div class="layer-item" onclick="focusLayer(3)">
+    <div class="layer-dot" style="background:#ce93d8"></div>
+    <div><div class="layer-label">⚙️ Base Chamber</div><div class="layer-sub">Latch · Replaceable pods</div></div>
+  </div>
+  <div style="margin-top:14px;padding-top:14px;border-top:1px solid rgba(76,175,80,0.15)">
+    <div style="font-size:.68rem;color:#4a7c4e;line-height:1.6">
+      Osmotic pressure drives nutrients from the bottom reservoir into the soil — zero daily effort.
+    </div>
+  </div>
+</div>
+
+<!-- Right Panel – Sensors -->
+<div id="right-panel">
+  <h3>Live Sensors</h3>
+  <div class="sensor-row">
+    <div class="sensor-label">Soil Moisture <span class="sensor-val" id="s-moisture">67%</span></div>
+    <div class="bar-bg"><div class="bar-fill" id="b-moisture" style="width:67%"></div></div>
+  </div>
+  <div class="sensor-row">
+    <div class="sensor-label">Temperature <span class="sensor-val" id="s-temp">24°C</span></div>
+    <div class="bar-bg"><div class="bar-fill" id="b-temp" style="width:60%;background:linear-gradient(90deg,#e65100,#ffa726)"></div></div>
+  </div>
+  <div class="sensor-row">
+    <div class="sensor-label">Light Level <span class="sensor-val" id="s-light">Medium</span></div>
+    <div class="bar-bg"><div class="bar-fill" id="b-light" style="width:55%;background:linear-gradient(90deg,#f9a825,#fff176)"></div></div>
+  </div>
+  <div class="sensor-row">
+    <div class="sensor-label">Nutrient Level <span class="sensor-val" id="s-nutrient">82%</span></div>
+    <div class="bar-bg"><div class="bar-fill" id="b-nutrient" style="width:82%;background:linear-gradient(90deg,#6a1b9a,#ce93d8)"></div></div>
+  </div>
+  <div style="margin-top:10px">
+    <div class="status-badge"><div class="status-dot"></div>Plant Status: Thriving</div>
+  </div>
+  <div style="margin-top:8px">
+    <div class="status-badge" style="border-color:#ff8f00;color:#ffcc80"><div class="status-dot" style="background:#ff8f00"></div>Next refill: ~18 days</div>
+  </div>
+</div>
+
+<!-- Bottom Controls -->
+<!-- Footer -->
+<div id="footer">
+  <div class="f-group">GROUP 5 · CMC CAPSTONE PROJECT · 2026</div>
+  <div class="f-tech">
+    <span class="f-badge">Osmotic Delivery</span>
+    <span class="f-badge">IoT Sensors</span>
+    <span class="f-badge">Eco-Composite Shell</span>
+    <span class="f-badge">Replaceable Cartridge</span>
+  </div>
+  <div style="color:#4a7c4e">Drag to rotate &nbsp;·&nbsp; Scroll to zoom</div>
+</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-explode" onclick="toggleExplode()">💥 Explode View</button>
+  <button class="ctrl-btn" id="btn-latch" onclick="toggleLatch()">🔓 Open Latch</button>
+  <button class="ctrl-btn" id="btn-walk" onclick="toggleWalkthrough()">📖 How It Works</button>
+  <button class="ctrl-btn" id="btn-auto" onclick="toggleAuto()">🔄 Auto-Rotate</button>
+  <button class="ctrl-btn" onclick="resetCamera()">🏠 Reset View</button>
+</div>
+
+<!-- Walkthrough Panel -->
+<div id="walkthrough">
+  <div class="step-card active" id="step0">
+    <div style="display:flex;align-items:center"><span class="step-num">1</span><span class="step-title">🌱 Plant Zone</span></div>
+    <div class="step-desc">Soil fills the top half. Capacitive moisture probes monitor hydration. Temperature &amp; light sensors feed the smart dashboard.</div>
+  </div>
+  <div class="step-card" id="step1">
+    <div style="display:flex;align-items:center"><span class="step-num">2</span><span class="step-title">🧬 Osmotic Transfer</span></div>
+    <div class="step-desc">A semi-permeable membrane separates both halves. Moisture gradient drives nutrients upward — no pump needed.</div>
+  </div>
+  <div class="step-card" id="step2">
+    <div style="display:flex;align-items:center"><span class="step-num">3</span><span class="step-title">💊 Nutrient Cartridge</span></div>
+    <div class="step-desc">Solidified NPK pods + moisture-inducing crystals sit in the base chamber, releasing nutrients passively over weeks.</div>
+  </div>
+  <div class="step-card" id="step3">
+    <div style="display:flex;align-items:center"><span class="step-num">4</span><span class="step-title">🔄 Refill &amp; Replace</span></div>
+    <div class="step-desc">When nutrients are depleted (~30–45 days), pop the bottom latch and slot in a fresh cartridge. Zero mess. Zero fuss.</div>
+  </div>
+  <div id="walk-nav">
+    <div class="wnav" onclick="walkPrev()">← Prev</div>
+    <div class="wnav" onclick="walkNext()">Next →</div>
+  </div>
+</div>
+
+<div id="tooltip"></div>
+<div id="nutrient-info">
+  <h4>💊 Nutrient Cartridge Contents</h4>
+  <div class="nutrient-chips">
+    <div class="chip" style="background:rgba(46,125,50,.3);color:#a5d6a7;border:1px solid #388e3c">NPK Compound</div>
+    <div class="chip" style="background:rgba(255,143,0,.2);color:#ffcc80;border:1px solid #ff8f00">Moisture Crystals</div>
+    <div class="chip" style="background:rgba(41,182,246,.2);color:#81d4fa;border:1px solid #29b6f6">Micro-nutrients</div>
+    <div class="chip" style="background:rgba(206,147,216,.2);color:#ce93d8;border:1px solid #9c27b0">Slow-Release Binder</div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─── Scene Setup ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0d1f14, 0.045);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 1.5, 6);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 2.5;
+controls.maxDistance = 12;
+controls.target.set(0, 0.5, 0);
+controls.autoRotate = false;
+controls.autoRotateSpeed = 1.5;
+
+// ─── Lighting ───────────────────────────────────────────────────────────────
+const ambLight = new THREE.AmbientLight(0x1b5e20, 1.2);
+scene.add(ambLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 3);
+dirLight.position.set(4, 8, 5);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048,2048);
+scene.add(dirLight);
+
+const greenFill = new THREE.PointLight(0x4caf50, 2, 15);
+greenFill.position.set(-3, 2, -2);
+scene.add(greenFill);
+
+const warmFill = new THREE.PointLight(0xff8f00, 1, 10);
+warmFill.position.set(3, -1, 3);
+scene.add(warmFill);
+
+// ─── Materials ──────────────────────────────────────────────────────────────
+const mkMat = (color,opts={}) => new THREE.MeshStandardMaterial({color,...opts});
+
+const matPot     = mkMat(0x4a7c4e, {roughness:.3, metalness:.1});
+const matPotBot  = mkMat(0x2e5734, {roughness:.4, metalness:.05});
+const matSoil    = mkMat(0x3e2723, {roughness:1});
+const matMembrane= mkMat(0x80deea, {roughness:.05, metalness:.1, transparent:true, opacity:.55, side:THREE.DoubleSide});
+const matNutrient= mkMat(0xffd54f, {roughness:.6, emissive:0x4e3400, emissiveIntensity:.3});
+const matNutPod  = mkMat(0xff8f00, {roughness:.5, metalness:.1});
+const matSensor  = mkMat(0x263238, {roughness:.3, metalness:.6});
+const matSensorG = mkMat(0x00e676, {emissive:0x00c853, emissiveIntensity:1, roughness:.4});
+const matLatch   = mkMat(0x78909c, {roughness:.3, metalness:.7});
+const matDoor    = mkMat(0x2e5734, {roughness:.35, metalness:.1});
+const matRim     = mkMat(0x81c784, {roughness:.2, metalness:.3});
+const matStem    = mkMat(0x33691e, {roughness:.8});
+const matLeafA   = mkMat(0x388e3c, {roughness:.7, side:THREE.DoubleSide});
+const matLeafB   = mkMat(0x1b5e20, {roughness:.8, side:THREE.DoubleSide});
+const matLeafC   = mkMat(0x558b2f, {roughness:.7, side:THREE.DoubleSide});
+
+// ─── Helper ─────────────────────────────────────────────────────────────────
+const group = new THREE.Group();
+scene.add(group);
+
+// Tracked parts for explode
+const parts = {};
+
+function cyl(rT,rB,h,segs=32){ return new THREE.CylinderGeometry(rT,rB,h,segs); }
+function mesh(geo,mat,parent=group){ const m=new THREE.Mesh(geo,mat); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m; }
+
+// ─── POT BODY ───────────────────────────────────────────────────────────────
+// Bottom half (nutrient chamber)
+const botHalf = new THREE.Group(); group.add(botHalf);
+const botBody  = mesh(cyl(1.05,1.2,1.2), matPotBot, botHalf);
+botBody.position.y = -0.9;
+const botBase  = mesh(cyl(1.15,1.0,.08), mkMat(0x1b3620,{roughness:.5}), botHalf);
+botBase.position.y = -1.54;
+
+// Rim between halves
+const rimMesh  = mesh(cyl(1.12,1.12,.06), matRim, botHalf);
+rimMesh.position.y = -0.26;
+
+// Top half (plant zone)
+const topHalf = new THREE.Group(); group.add(topHalf);
+const topBody  = mesh(cyl(1.0,1.05,1.4), matPot, topHalf);
+topBody.position.y = 0.45;
+// Rim at top
+const topRim   = mesh(cyl(1.06,1.02,.07), matRim, topHalf);
+topRim.position.y = 1.17;
+
+// Inner pot wall (hollow effect)
+const innerWall = mesh(cyl(.92,.95,1.35,32), mkMat(0x2e4a30,{roughness:1,side:THREE.BackSide}), topHalf);
+innerWall.position.y = 0.45;
+
+// SOIL
+const soil = mesh(cyl(.9,.9,.5), matSoil, topHalf);
+soil.position.y = 0.85;
+
+// ─── SEMI-PERMEABLE MEMBRANE ─────────────────────────────────────────────────
+const membraneGroup = new THREE.Group(); group.add(membraneGroup);
+const membrane = mesh(new THREE.CylinderGeometry(.98,.98,.04,32), matMembrane, membraneGroup);
+membrane.position.y = -0.27;
+// Grid pattern on membrane (rings)
+for(let r=0.2;r<0.95;r+=0.22){
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r,.008,8,48), mkMat(0x80deea,{emissive:0x006064,emissiveIntensity:.5}));
+  ring.rotation.x = Math.PI/2; ring.position.y = -0.25; membraneGroup.add(ring);
+}
+
+// ─── NUTRIENT CARTRIDGE (inside bottom) ──────────────────────────────────────
+const cartridgeGroup = new THREE.Group(); group.add(cartridgeGroup);
+const cartBase = mesh(cyl(.88,.88,.6), mkMat(0x1a2e1d,{roughness:.9}), cartridgeGroup);
+cartBase.position.y = -0.96;
+
+// Individual nutrient pods (cylinders arranged in ring)
+const podPositions = [
+  [0,0],[.4,0],[-.4,0],[0,.4],[0,-.4],[.28,.28],[-.28,.28],[.28,-.28],[-.28,-.28]
+];
+podPositions.forEach(([x,z],i) => {
+  const pod = mesh(cyl(.09,.09,.4), i%2===0?matNutrient:matNutPod, cartridgeGroup);
+  pod.position.set(x,-0.98,z);
+  // Cap
+  const cap = mesh(cyl(.095,.095,.03), mkMat(0xffa000,{metalness:.4,roughness:.3}), cartridgeGroup);
+  cap.position.set(x,-0.77,z);
+});
+
+// Moisture crystal layer
+const crystalLayer = mesh(cyl(.82,.82,.08), mkMat(0x80deea,{transparent:true,opacity:.7,roughness:.1,emissive:0x00838f,emissiveIntensity:.4}), cartridgeGroup);
+crystalLayer.position.y = -0.68;
+
+parts.cartridge = cartridgeGroup;
+
+// ─── LATCH / DOOR ────────────────────────────────────────────────────────────
+const latchGroup = new THREE.Group(); group.add(latchGroup);
+latchGroup.position.set(0, -0.9, 0);
+
+// Door – pivots at its LEFT edge (hinge point on pot surface)
+const door = new THREE.Group(); latchGroup.add(door);
+door.position.set(0.72, 0, 0); // hinge at pot edge
+
+const doorPanel = mesh(new THREE.BoxGeometry(.72,.9,.04), matDoor, door);
+doorPanel.position.set(0.36, 0, 0); // extends rightward from hinge
+
+// Hinge pin visual at pivot origin
+const hinge = mesh(cyl(.022,.022,.92,12), matLatch, door);
+hinge.rotation.z = Math.PI/2; hinge.position.set(0,0,0);
+
+// Latch handle at far (right) edge of door
+const handle = mesh(new THREE.BoxGeometry(.04,.18,.12), matLatch, door);
+handle.position.set(0.70,0,.04);
+const handleNub = mesh(new THREE.SphereGeometry(.04,12,12), matLatch, door);
+handleNub.position.set(0.70,.09,.09);
+
+// Door label text via canvas texture
+const lblCanvas = document.createElement('canvas');
+lblCanvas.width=256; lblCanvas.height=64;
+const ctx2 = lblCanvas.getContext('2d');
+ctx2.fillStyle='rgba(0,0,0,0)';
+ctx2.fillRect(0,0,256,64);
+ctx2.fillStyle='#a5d6a7';
+ctx2.font='bold 20px Segoe UI';
+ctx2.textAlign='center';
+ctx2.fillText('NUTRIENT PODS', 128, 38);
+const lblTex = new THREE.CanvasTexture(lblCanvas);
+const lblMat = new THREE.MeshBasicMaterial({map:lblTex, transparent:true, side:THREE.DoubleSide});
+const lblMesh = new THREE.Mesh(new THREE.PlaneGeometry(.6,.15), lblMat);
+lblMesh.position.set(0.36,0,.03);
+door.add(lblMesh);
+
+parts.door = door;
+let latchOpen = false;
+let latchAngle = 0;
+
+// ─── SENSORS ─────────────────────────────────────────────────────────────────
+[[0.35,0.95,-0.3],[-.4,0.9,0.15]].forEach(([x,y,z]) => {
+  const probe = mesh(cyl(.015,.015,.55,8), matSensor, topHalf);
+  probe.position.set(x,y,z);
+  const led = mesh(new THREE.SphereGeometry(.02,8,8), matSensorG, topHalf);
+  led.position.set(x,y+.3,z);
+});
+// Sensor module box
+const sensorBox = mesh(new THREE.BoxGeometry(.22,.1,.14), matSensor, topHalf);
+sensorBox.position.set(.1,1.08,.3);
+const sensorLed = mesh(new THREE.BoxGeometry(.04,.02,.04), matSensorG, topHalf);
+sensorLed.position.set(.18,1.14,.3);
+
+// ─── PLANT ──────────────────────────────────────────────────────────────────
+const plantGroup = new THREE.Group(); group.add(plantGroup);
+plantGroup.position.y = 1.1;
+
+// Stem
+const stemMain = mesh(cyl(.025,.03,.6), matStem, plantGroup);
+stemMain.position.y = .3;
+
+// Snake plant leaves – flat elongated blades
+function leaf(h, matL, rotY, posX, posZ, tiltX, tiltZ){
+  // Flat blade: wide at base, narrows at top
+  const blade = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, h, 0.025),
+    matL
+  );
+  blade.castShadow = true;
+  const pivot = new THREE.Object3D();
+  pivot.add(blade);
+  blade.position.y = h/2;
+  pivot.rotation.y = rotY;
+  pivot.rotation.x = tiltX;
+  pivot.rotation.z = tiltZ;
+  pivot.position.set(posX, 0, posZ);
+  plantGroup.add(pivot);
+  // Stripe accent on leaf surface
+  const stripe = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, h*.9, 0.027),
+    mkMat(matL.color.getHex(), {roughness:.7, side:THREE.DoubleSide, emissive:0x1b5e20, emissiveIntensity:.08})
+  );
+  stripe.position.y = h/2;
+  pivot.add(stripe);
+  return pivot;
+}
+
+leaf(1.85, matLeafA,  0,          0,     0,    -.15,  0);
+leaf(1.65, matLeafB,  Math.PI/3,  .1,   .06,  -.10,  .14);
+leaf(1.95, matLeafA, -Math.PI/4, -.1,   .08,  -.09, -.16);
+leaf(1.55, matLeafC,  Math.PI*.7, .09, -.1,   -.14,  .11);
+leaf(2.05, matLeafB,  Math.PI*1.2,-.05, .05,  -.07,  .09);
+leaf(1.45, matLeafA,  Math.PI*1.6, .1,  -.09, -.18, -.09);
+leaf(1.75, matLeafC,  Math.PI*0.5, .05, .12,  -.11,  .06);
+
+parts.plant   = plantGroup;
+parts.topHalf = topHalf;
+parts.botHalf = botHalf;
+parts.membrane= membraneGroup;
+
+// ─── ROOTS ────────────────────────────────────────────────────────────────────
+const rootMat = mkMat(0x5d4037, {roughness:1});
+[[0,.3,0],[.25,.28,.15],[-.2,.32,-.1],[.1,.25,-.25],[-.3,.3,.12]].forEach(([x,_,z]) => {
+  for(let i=0;i<3;i++){
+    const len = .35+Math.random()*.25;
+    const r = mesh(cyl(.006,.003,len,5), rootMat, topHalf);
+    r.position.set(x+(Math.random()-.5)*.12, 0.62, z+(Math.random()-.5)*.12);
+    r.rotation.x = .4+Math.random()*.6;
+    r.rotation.z = (Math.random()-.5)*1.2;
+  }
+});
+
+// ─── BACKGROUND GRID ─────────────────────────────────────────────────────────
+const gridHelper = new THREE.GridHelper(20, 24, 0x1b3620, 0x1b3620);
+gridHelper.position.y = -1.62;
+scene.add(gridHelper);
+
+// ─── GROUND SHADOW DISK ──────────────────────────────────────────────────────
+const shadowDisk = new THREE.Mesh(
+  new THREE.CircleGeometry(2.2,64),
+  new THREE.MeshBasicMaterial({color:0x0a1a0c,transparent:true,opacity:.45})
+);
+shadowDisk.rotation.x = -Math.PI/2;
+shadowDisk.position.y = -1.61;
+group.add(shadowDisk);
+
+// ─── FLOATING PARTICLES (ambient spores) ──────────────────────────────────────
+const particleGeo = new THREE.BufferGeometry();
+const pCount = 150;
+const pPos = new Float32Array(pCount*3);
+for(let i=0;i<pCount;i++){
+  pPos[i*3]   = (Math.random()-.5)*12;
+  pPos[i*3+1] = Math.random()*7-1;
+  pPos[i*3+2] = (Math.random()-.5)*12;
+}
+particleGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const particleMat = new THREE.PointsMaterial({color:0x4caf50,size:.05,transparent:true,opacity:.45});
+scene.add(new THREE.Points(particleGeo,particleMat));
+
+// ─── OSMOSIS PARTICLES (nutrient travel up through membrane) ─────────────────
+const osmoGeo = new THREE.BufferGeometry();
+const osmoCount = 40;
+const osmoPos   = new Float32Array(osmoCount*3);
+const osmoPhase = new Float32Array(osmoCount);
+for(let i=0;i<osmoCount;i++){
+  const a = Math.random()*Math.PI*2;
+  const r = Math.random()*.8;
+  osmoPos[i*3]   = Math.cos(a)*r;
+  osmoPos[i*3+1] = -1.5+Math.random()*.1;
+  osmoPos[i*3+2] = Math.sin(a)*r;
+  osmoPhase[i]   = Math.random();
+}
+osmoGeo.setAttribute('position',new THREE.BufferAttribute(osmoPos,3));
+const osmoMat = new THREE.PointsMaterial({color:0x80deea,size:.06,transparent:true,opacity:.8});
+const osmoPoints = new THREE.Points(osmoGeo,osmoMat);
+group.add(osmoPoints);
+
+// ─── Explode State ───────────────────────────────────────────────────────────
+let exploded = false;
+const origPos = {
+  plant:    [0,1.1,0],
+  topHalf:  [0,0,0],
+  membrane: [0,0,0],
+  cartridge:[0,0,0],
+  botHalf:  [0,0,0],
+};
+const explodePos = {
+  plant:    [0,3.2,0],
+  topHalf:  [0,1.4,0],
+  membrane: [0,0.3,0],
+  cartridge:[0,-1.0,0],
+  botHalf:  [0,-2.4,0],
+};
+
+window.toggleExplode = function(){
+  exploded = !exploded;
+  const target = exploded ? explodePos : origPos;
+  const btn = document.getElementById('btn-explode');
+  btn.classList.toggle('on', exploded);
+  btn.textContent = exploded ? '🔗 Collapse View' : '💥 Explode View';
+  showTooltip(exploded ? 'Layers separated – inspect each zone' : 'Pot reassembled');
+  if(exploded){ document.getElementById('nutrient-info').style.display='block'; }
+  else { document.getElementById('nutrient-info').style.display='none'; }
+  animateTo('plant',    target.plant);
+  animateTo('topHalf',  target.topHalf);
+  animateTo('membrane', target.membrane);
+  animateTo('cartridge',target.cartridge);
+  animateTo('botHalf',  target.botHalf);
+};
+
+function animateTo(key,[tx,ty,tz]){
+  const obj = parts[key];
+  const start = {x:obj.position.x, y:obj.position.y, z:obj.position.z};
+  const t0 = performance.now();
+  const dur = 900;
+  function step(t){
+    const p = Math.min((t-t0)/dur,1);
+    const e = 1-Math.pow(1-p,3);
+    obj.position.set(start.x+(tx-start.x)*e, start.y+(ty-start.y)*e, start.z+(tz-start.z)*e);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ─── Latch ────────────────────────────────────────────────────────────────────
+window.toggleLatch = function(){
+  latchOpen = !latchOpen;
+  const btn = document.getElementById('btn-latch');
+  btn.classList.toggle('on', latchOpen);
+  btn.textContent = latchOpen ? '🔒 Close Latch' : '🔓 Open Latch';
+  showTooltip(latchOpen ? 'Cartridge bay open – pods replaceable' : 'Bay sealed');
+  const target = latchOpen ? Math.PI/2 : 0;
+  const start  = door.rotation.y;
+  const t0 = performance.now(), dur = 700;
+  function step(t){
+    const p = Math.min((t-t0)/dur,1);
+    const e = 1-Math.pow(1-p,3);
+    door.rotation.y = start + (target-start)*e;
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+};
+
+// ─── Auto Rotate ────────────────────────────────────────────────────────────
+window.toggleAuto = function(){
+  controls.autoRotate = !controls.autoRotate;
+  document.getElementById('btn-auto').classList.toggle('on', controls.autoRotate);
+};
+
+window.resetCamera = function(){
+  camera.position.set(0,1.5,6);
+  controls.target.set(0,0.5,0);
+  controls.autoRotate = false;
+  document.getElementById('btn-auto').classList.remove('on');
+};
+
+// ─── Layer Focus ──────────────────────────────────────────────────────────────
+const focusTargets = [
+  {pos:[0,2,3.5], tgt:[0,0.9,0]},
+  {pos:[0,0.2,4], tgt:[0,-0.3,0]},
+  {pos:[0,-0.8,4],tgt:[0,-1.0,0]},
+  {pos:[0,-1.2,4],tgt:[0,-1.2,0]},
+];
+window.focusLayer = function(i){
+  const {pos,tgt} = focusTargets[i];
+  lerpCamera(pos,tgt,800);
+};
+function lerpCamera([tx,ty,tz],[gx,gy,gz],dur){
+  const sp={...camera.position}, st={...controls.target};
+  const t0=performance.now();
+  function step(t){
+    const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+    camera.position.set(sp.x+(tx-sp.x)*e,sp.y+(ty-sp.y)*e,sp.z+(tz-sp.z)*e);
+    controls.target.set(st.x+(gx-st.x)*e,st.y+(gy-st.y)*e,st.z+(gz-st.z)*e);
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+// ─── View Tabs ────────────────────────────────────────────────────────────────
+window.setView = function(v, el){
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  if(el) el.classList.add('active');
+  if(v==='product') resetCamera();
+  else if(v==='tech') lerpCamera([2.5,.4,3.5],[0,0,0],800);
+  else if(v==='app') lerpCamera([-3.5,1,3.5],[0,0.5,0],800);
+};
+
+// ─── Walkthrough ────────────────────────────────────────────────────────────
+let walkStep = 0;
+let walkVisible = false;
+const walkFocus = [
+  {cam:[0,2,4],   tgt:[0,0.9,0]},
+  {cam:[0,-.2,4], tgt:[0,-0.3,0]},
+  {cam:[0,-1,4],  tgt:[0,-1.0,0]},
+  {cam:[1.5,-1,3],tgt:[0,-1.1,0]},
+];
+window.toggleWalkthrough = function(){
+  walkVisible = !walkVisible;
+  document.getElementById('walkthrough').style.display = walkVisible?'block':'none';
+  document.getElementById('btn-walk').classList.toggle('on', walkVisible);
+  if(walkVisible) activateStep(0);
+};
+function activateStep(i){
+  walkStep = Math.max(0,Math.min(i,3));
+  document.querySelectorAll('.step-card').forEach((c,idx)=>c.classList.toggle('active',idx===walkStep));
+  const f = walkFocus[walkStep];
+  lerpCamera(f.cam, f.tgt, 750);
+  const msgs = [
+    'Sensor probes monitor soil moisture & temperature',
+    'Osmotic gradient moves nutrients through membrane',
+    'NPK cartridge releases nutrients passively',
+    'Twist latch to swap cartridge in seconds'
+  ];
+  showTooltip(msgs[walkStep]);
+}
+window.walkNext = function(){ activateStep(walkStep+1); };
+window.walkPrev = function(){ activateStep(walkStep-1); };
+
+// ─── Sensor Simulation ───────────────────────────────────────────────────────
+function showTooltip(msg){
+  const t=document.getElementById('tooltip');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._to); t._to=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+let tick=0;
+function updateSensors(){
+  tick++;
+  const m=60+Math.round(15*Math.sin(tick*.04));
+  const temp=22+Math.round(5*Math.sin(tick*.03));
+  const light=tick%200<100?'Medium':'Medium-High';
+  const lv=tick%200<100?55:70;
+  const n=Math.max(20,82-Math.floor(tick/60));
+
+  document.getElementById('s-moisture').textContent=m+'%';
+  document.getElementById('b-moisture').style.width=m+'%';
+  document.getElementById('s-temp').textContent=temp+'°C';
+  document.getElementById('b-temp').style.width=((temp-10)/30*100)+'%';
+  document.getElementById('s-light').textContent=light;
+  document.getElementById('b-light').style.width=lv+'%';
+  document.getElementById('s-nutrient').textContent=n+'%';
+  document.getElementById('b-nutrient').style.width=n+'%';
+}
+setInterval(updateSensors,1200);
+
+// ─── Render Loop ─────────────────────────────────────────────────────────────
+let time=0;
+function animate(){
+  requestAnimationFrame(animate);
+  time += 0.01;
+  controls.update();
+
+  // Gentle bob for plant
+  plantGroup.position.y = (exploded?3.2:1.1) + Math.sin(time*.8)*.012;
+
+  // Pulse nutrient pods
+  matNutrient.emissiveIntensity = .2+.15*Math.sin(time*1.5);
+  matSensorG.emissiveIntensity  = .8+.4*Math.sin(time*3);
+
+  // Ambient particle drift
+  const pos = particleGeo.attributes.position.array;
+  for(let i=0;i<pCount;i++){
+    pos[i*3+1] += .004;
+    if(pos[i*3+1]>6) pos[i*3+1]=-1;
+  }
+  particleGeo.attributes.position.needsUpdate=true;
+
+  // Osmosis particle travel (bottom → membrane → soil)
+  const op = osmoGeo.attributes.position.array;
+  for(let i=0;i<osmoCount;i++){
+    osmoPhase[i] = (osmoPhase[i]+.004)%1;
+    const y = -1.5 + osmoPhase[i]*3.2; // travel from -1.5 to 1.7
+    op[i*3+1] = y;
+    // Fade near membrane (y≈-0.27) → glow cyan
+  }
+  osmoGeo.attributes.position.needsUpdate=true;
+  osmoMat.opacity = .5+.3*Math.sin(time*2);
+
+  renderer.render(scene,camera);
+}
+animate();
+
+// ─── Resize ──────────────────────────────────────────────────────────────────
+window.addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
