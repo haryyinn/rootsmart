@@ -61,6 +61,9 @@ canvas{display:block;width:100%!important;height:100%!important;}
 #nutrient-info h4{color:var(--ink);font-size:.78rem;margin-bottom:9px;font-family:'Playfair Display',serif;font-style:italic;}
 .nutrient-chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
 .chip{padding:3px 10px;border-radius:10px;font-size:.68rem;font-weight:500;}
+#solar-info{position:absolute;left:50%;bottom:205px;transform:translateX(-50%);background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:12px 18px;z-index:20;display:none;text-align:center;box-shadow:var(--shadow);max-width:300px;}
+#solar-info h4{color:var(--ink);font-size:.78rem;margin-bottom:6px;font-family:'Playfair Display',serif;font-style:italic;}
+#solar-info p{font-size:.68rem;color:var(--ink3);line-height:1.55;}
 #walkthrough{position:absolute;top:50%;right:255px;transform:translateY(-50%);z-index:15;display:none;width:245px;}
 .step-card{background:rgba(255,255,255,0.92);border:1px solid var(--border);border-radius:12px;padding:13px;margin-bottom:7px;transition:all .3s;box-shadow:var(--shadow);}
 .step-card.active{border-color:var(--sage);box-shadow:0 0 0 2px rgba(125,154,120,0.18);}
@@ -172,6 +175,10 @@ canvas{display:block;width:100%!important;height:100%!important;}
   <div id="walk-nav"><div class="wnav" onclick="walkPrev()">&#8592; Prev</div><div class="wnav" onclick="walkNext()">Next &#8594;</div></div>
 </div>
 <div id="tooltip"></div>
+<div id="solar-info">
+  <h4>Solar Sensor Power</h4>
+  <p>The front-mounted micro solar panel trickle-charges the embedded IoT sensor module, keeping moisture, temperature, light, and nutrient readings active without disposable batteries.</p>
+</div>
 <div id="nutrient-info">
   <h4>Nutrient Pod Contents</h4>
   <div class="nutrient-chips">
@@ -312,6 +319,9 @@ const matPodBody = mkMat(0xe8d4b0, {roughness:0.82}); // warm tan (visible nutri
 const matPodCap  = mkMat(0x2a1f16, {roughness:0.4, metalness:0.12});
 const matSensorB = mkMat(0x2a2520, {roughness:0.3, metalness:0.55});
 const matSensorG = mkMat(0x90e882, {emissive:0x60d850, emissiveIntensity:0.9, roughness:0.5});
+const matSolar   = mkMat(0x07144a, {roughness:0.28, metalness:0.18, emissive:0x041038, emissiveIntensity:0.12});
+const matSolarA  = mkMat(0x0b2382, {roughness:0.34, metalness:0.1, emissive:0x06155a, emissiveIntensity:0.1});
+const matWire    = mkMat(0x1e1a16, {roughness:0.45, metalness:0.55});
 const matSlab    = mkMat(0xd0ccc5, {roughness:0.95});
 
 // ── Honeycomb membrane texture ────────────────────────────────────────────────
@@ -405,6 +415,49 @@ latchDisc.position.set(0.64,0,0.06); latchDisc.rotation.x = Math.PI/2;
 
 let latchOpen = false;
 parts.door = doorPivot;
+
+// ── SOLAR PANEL + RAIL (powers the embedded sensor system) ───────────────────
+const solarGrp = new THREE.Group(); botHalf.add(solarGrp);
+solarGrp.position.set(0, 1.37, 0.85);
+solarGrp.rotation.x = 0;
+parts.solar = solarGrp;
+
+// Protective rail above the access door
+const solarRail = addMesh(new THREE.BoxGeometry(0.84,0.026,0.028), matMetalDk, solarGrp);
+solarRail.position.set(0, -0.19, 0.018);
+
+// Front-facing solar panel face, frame, and individual cells
+const solarFaceMat = new THREE.MeshBasicMaterial({color:0x06145c, side:THREE.DoubleSide});
+const solarCellMat = new THREE.MeshBasicMaterial({color:0x0a2590, side:THREE.DoubleSide});
+const solarLineMat = new THREE.MeshBasicMaterial({color:0xe8e8e0, side:THREE.DoubleSide});
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.74,0.28), solarFaceMat);
+panel.position.set(0, 0.03, 0.04);
+solarGrp.add(panel);
+const frameTop = addMesh(new THREE.BoxGeometry(0.80,0.018,0.028), matMetal, solarGrp);
+frameTop.position.set(0, 0.185, 0.052);
+const frameBot = addMesh(new THREE.BoxGeometry(0.80,0.018,0.028), matMetal, solarGrp);
+frameBot.position.set(0, -0.125, 0.052);
+[-0.40,0.40].forEach(x => {
+  const f = addMesh(new THREE.BoxGeometry(0.018,0.31,0.028), matMetal, solarGrp);
+  f.position.set(x, 0.03, 0.052);
+});
+for(let r=0;r<3;r++){
+  for(let c=0;c<6;c++){
+    const cell = new THREE.Mesh(new THREE.PlaneGeometry(0.10,0.06), (r+c)%2?solarFaceMat:solarCellMat);
+    cell.position.set(-0.285+c*0.114, -0.035+r*0.074, 0.065);
+    solarGrp.add(cell);
+  }
+}
+for(let c=1;c<6;c++){
+  const v = new THREE.Mesh(new THREE.PlaneGeometry(0.004,0.235), solarLineMat);
+  v.position.set(-0.342+c*0.114, 0.03, 0.078);
+  solarGrp.add(v);
+}
+for(let r=1;r<3;r++){
+  const h = new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.004), solarLineMat);
+  h.position.set(0, -0.072+r*0.074, 0.078);
+  solarGrp.add(h);
+}
 
 // ── NUTRIENT POD (single capsule inside bottom half) ─────────────────────────
 const podBody = addMesh(cyl(0.52,0.56,0.58,48), matPodBody, podGrp);
@@ -552,6 +605,7 @@ window.toggleExplode=function(){
   btn.classList.toggle('on',exploded); btn.textContent=exploded?'Collapse':'Explode View';
   showTooltip(exploded?'Layers separated':'Pot reassembled');
   document.getElementById('nutrient-info').style.display=exploded?'block':'none';
+  document.getElementById('solar-info').style.display=exploded?'block':'none';
   const tY=exploded?exY:origY;
   animTo(botHalf, tY.botHalf); animTo(topHalf, tY.topHalf);
   animTo(memGrp,  tY.membrane);
