@@ -471,44 +471,34 @@ for(let r=1;r<3;r++){
 
 // ── BATTERY COMPARTMENT (rear of bottom half — rechargeable Li-ion cell) ──────
 const batteryDoorPivot = new THREE.Group(); botHalf.add(batteryDoorPivot);
-batteryDoorPivot.position.set(-0.16, 0.58, -0.86); // back side, left hinge
+batteryDoorPivot.position.set(-0.14, 0.58, -0.88); // back surface, left hinge
 
-// Small access door panel
-const batteryDoor = addMesh(new THREE.BoxGeometry(0.32,0.22,0.022), matCream, batteryDoorPivot);
-batteryDoor.position.set(0.16, 0, -0.012);
-// Inset detail
-const batteryInset = addMesh(new THREE.BoxGeometry(0.26,0.16,0.008), matCreamDk, batteryDoorPivot);
-batteryInset.position.set(0.16, 0, 0.006);
+const matBatDoor = mkMat(0x8a8278, {roughness:0.55, metalness:0.12}); // darker clay, distinct from pot
+
+// Small access door panel — sits ON the outer surface, not embedded
+const batteryDoor = addMesh(new THREE.BoxGeometry(0.28,0.18,0.022), matBatDoor, batteryDoorPivot);
+batteryDoor.position.set(0.14, 0, -0.011); // half-thickness out so flush with surface
+// Inset detail (slightly lighter accent)
+const batteryInset = addMesh(new THREE.BoxGeometry(0.22,0.12,0.006), matCreamDk, batteryDoorPivot);
+batteryInset.position.set(0.14, 0, 0.003);
 // Tiny latch nub
-const batteryNub = addMesh(new THREE.CylinderGeometry(0.018,0.018,0.015,16), matMetal, batteryDoorPivot);
-batteryNub.position.set(0.30,0,0.012); batteryNub.rotation.x = Math.PI/2;
+const batteryNub = addMesh(new THREE.CylinderGeometry(0.015,0.015,0.012,16), matMetal, batteryDoorPivot);
+batteryNub.position.set(0.26,0,0.008); batteryNub.rotation.x = Math.PI/2;
 
 let batteryOpen = false;
 parts.batteryDoor = batteryDoorPivot;
 
-// Battery cell inside rear compartment
+// Battery cell inside rear compartment — small, dark, matte
 const batteryGrp = new THREE.Group(); botHalf.add(batteryGrp);
-batteryGrp.position.set(0, 0.58, -0.83);
-const matBattery = mkMat(0x18181a, {roughness:0.35, metalness:0.25});
-const matBatContact = mkMat(0xd4a84b, {roughness:0.15, metalness:0.92});
-// Main cell body (rectangular, like the Kyocera cell)
-const batteryCell = addMesh(new THREE.BoxGeometry(0.18,0.10,0.042), matBattery, batteryGrp);
+batteryGrp.position.set(0, 0.58, -0.86); // tucked just inside the door
+const matBattery = mkMat(0x1e1e22, {roughness:0.45, metalness:0.15});
+const matBatContact = mkMat(0xc4a035, {roughness:0.15, metalness:0.92});
+// Main cell body — compact rectangular pack
+const batteryCell = addMesh(new THREE.BoxGeometry(0.10,0.055,0.028), matBattery, batteryGrp);
 batteryCell.position.set(0, 0, 0);
 // Gold contact strip on top
-const batContact = addMesh(new THREE.BoxGeometry(0.12,0.006,0.035), matBatContact, batteryGrp);
-batContact.position.set(0, 0.053, 0);
-// Wrap label
-const batCv = document.createElement('canvas'); batCv.width = 256; batCv.height = 100;
-const batCtx = batCv.getContext('2d');
-batCtx.fillStyle = '#18181a'; batCtx.fillRect(0,0,256,100);
-batCtx.fillStyle = '#b0b0b0'; batCtx.font = 'bold 18px Arial'; batCtx.textAlign = 'center';
-batCtx.fillText('Li-ion  3.8V', 128, 38);
-batCtx.font = '14px Arial';
-batCtx.fillText('1770mAh  Rechargeable', 128, 68);
-const batTex = new THREE.CanvasTexture(batCv);
-const batLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.06), new THREE.MeshBasicMaterial({map: batTex}));
-batLabel.position.set(0, 0, 0.022);
-batteryGrp.add(batLabel);
+const batContact = addMesh(new THREE.BoxGeometry(0.07,0.004,0.022), matBatContact, batteryGrp);
+batContact.position.set(0, 0.029, 0);
 
 // ── NUTRIENT POD (single capsule inside bottom half) ─────────────────────────
 const podBody = addMesh(cyl(0.52,0.56,0.58,48), matPodBody, podGrp);
@@ -696,7 +686,7 @@ window.toggleBattery=function(){
   btn.classList.toggle('on',batteryOpen); btn.textContent=batteryOpen?'Close Battery':'Open Battery';
   showTooltip(batteryOpen?'Battery compartment open — cell removable':'Battery sealed');
   const targetR=batteryOpen?Math.PI/2:0, srR=batteryDoorPivot.rotation.y;
-  const targetZ=batteryOpen?-0.35:0, srZ=batteryGrp.position.z;
+  const targetZ=batteryOpen?-0.60:0, srZ=batteryGrp.position.z;
   const t0=performance.now(), dur=650;
   (function step(t){
     const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
