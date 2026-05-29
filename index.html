@@ -64,6 +64,9 @@ canvas{display:block;width:100%!important;height:100%!important;}
 #solar-info{position:absolute;left:50%;bottom:205px;transform:translateX(-50%);background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:12px 18px;z-index:20;display:none;text-align:center;box-shadow:var(--shadow);max-width:300px;}
 #solar-info h4{color:var(--ink);font-size:.78rem;margin-bottom:6px;font-family:'Playfair Display',serif;font-style:italic;}
 #solar-info p{font-size:.68rem;color:var(--ink3);line-height:1.55;}
+#battery-info{position:absolute;left:50%;bottom:275px;transform:translateX(-50%);background:rgba(255,255,255,0.96);border:1px solid var(--border);border-radius:12px;padding:12px 18px;z-index:20;display:none;text-align:center;box-shadow:var(--shadow);max-width:300px;}
+#battery-info h4{color:var(--ink);font-size:.78rem;margin-bottom:6px;font-family:'Playfair Display',serif;font-style:italic;}
+#battery-info p{font-size:.68rem;color:var(--ink3);line-height:1.55;}
 #walkthrough{position:absolute;top:50%;right:255px;transform:translateY(-50%);z-index:15;display:none;width:245px;}
 .step-card{background:rgba(255,255,255,0.92);border:1px solid var(--border);border-radius:12px;padding:13px;margin-bottom:7px;transition:all .3s;box-shadow:var(--shadow);}
 .step-card.active{border-color:var(--sage);box-shadow:0 0 0 2px rgba(125,154,120,0.18);}
@@ -166,6 +169,8 @@ canvas{display:block;width:100%!important;height:100%!important;}
   <button class="ctrl-btn" id="btn-walk" onclick="toggleWalkthrough()">How It Works</button>
   <button class="ctrl-btn" id="btn-auto" onclick="toggleAuto()">Auto-Rotate</button>
   <button class="ctrl-btn" onclick="resetCamera()">Reset</button>
+  <button class="ctrl-btn on" id="btn-solar" onclick="toggleSolar()">Solar: ON</button>
+  <button class="ctrl-btn" id="btn-battery" onclick="toggleBattery()">Open Battery</button>
 </div>
 <div id="walkthrough">
   <div class="step-card active" id="step0"><div style="display:flex;align-items:center"><span class="step-num">1</span><span class="step-title">Plant Zone</span></div><div class="step-desc">Soil fills the top ceramic chamber. Capacitive probes monitor moisture; a temperature &amp; light module updates the dashboard in real time.</div></div>
@@ -178,6 +183,10 @@ canvas{display:block;width:100%!important;height:100%!important;}
 <div id="solar-info">
   <h4>Solar Sensor Power</h4>
   <p>The front-mounted micro solar panel trickle-charges the embedded IoT sensor module, keeping moisture, temperature, light, and nutrient readings active without disposable batteries.</p>
+</div>
+<div id="battery-info">
+  <h4>Rechargeable Power Cell</h4>
+  <p>A removable Li-ion battery pack (3.8V, 1770mAh) sits in a sealed rear compartment. Slide it out in seconds and recharge externally — no disposable cells, no downtime.</p>
 </div>
 <div id="nutrient-info">
   <h4>Nutrient Pod Contents</h4>
@@ -414,6 +423,7 @@ const latchDisc = addMesh(new THREE.CylinderGeometry(0.028,0.028,0.008,20), matM
 latchDisc.position.set(0.64,0,0.06); latchDisc.rotation.x = Math.PI/2;
 
 let latchOpen = false;
+let solarEnabled = true;
 parts.door = doorPivot;
 
 // ── SOLAR PANEL + RAIL (powers the embedded sensor system) ───────────────────
@@ -458,6 +468,47 @@ for(let r=1;r<3;r++){
   h.position.set(0, -0.072+r*0.074, 0.078);
   solarGrp.add(h);
 }
+
+// ── BATTERY COMPARTMENT (rear of bottom half — rechargeable Li-ion cell) ──────
+const batteryDoorPivot = new THREE.Group(); botHalf.add(batteryDoorPivot);
+batteryDoorPivot.position.set(-0.16, 0.58, -0.86); // back side, left hinge
+
+// Small access door panel
+const batteryDoor = addMesh(new THREE.BoxGeometry(0.32,0.22,0.022), matCream, batteryDoorPivot);
+batteryDoor.position.set(0.16, 0, -0.012);
+// Inset detail
+const batteryInset = addMesh(new THREE.BoxGeometry(0.26,0.16,0.008), matCreamDk, batteryDoorPivot);
+batteryInset.position.set(0.16, 0, 0.006);
+// Tiny latch nub
+const batteryNub = addMesh(new THREE.CylinderGeometry(0.018,0.018,0.015,16), matMetal, batteryDoorPivot);
+batteryNub.position.set(0.30,0,0.012); batteryNub.rotation.x = Math.PI/2;
+
+let batteryOpen = false;
+parts.batteryDoor = batteryDoorPivot;
+
+// Battery cell inside rear compartment
+const batteryGrp = new THREE.Group(); botHalf.add(batteryGrp);
+batteryGrp.position.set(0, 0.58, -0.83);
+const matBattery = mkMat(0x18181a, {roughness:0.35, metalness:0.25});
+const matBatContact = mkMat(0xd4a84b, {roughness:0.15, metalness:0.92});
+// Main cell body (rectangular, like the Kyocera cell)
+const batteryCell = addMesh(new THREE.BoxGeometry(0.18,0.10,0.042), matBattery, batteryGrp);
+batteryCell.position.set(0, 0, 0);
+// Gold contact strip on top
+const batContact = addMesh(new THREE.BoxGeometry(0.12,0.006,0.035), matBatContact, batteryGrp);
+batContact.position.set(0, 0.053, 0);
+// Wrap label
+const batCv = document.createElement('canvas'); batCv.width = 256; batCv.height = 100;
+const batCtx = batCv.getContext('2d');
+batCtx.fillStyle = '#18181a'; batCtx.fillRect(0,0,256,100);
+batCtx.fillStyle = '#b0b0b0'; batCtx.font = 'bold 18px Arial'; batCtx.textAlign = 'center';
+batCtx.fillText('Li-ion  3.8V', 128, 38);
+batCtx.font = '14px Arial';
+batCtx.fillText('1770mAh  Rechargeable', 128, 68);
+const batTex = new THREE.CanvasTexture(batCv);
+const batLabel = new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.06), new THREE.MeshBasicMaterial({map: batTex}));
+batLabel.position.set(0, 0, 0.022);
+batteryGrp.add(batLabel);
 
 // ── NUTRIENT POD (single capsule inside bottom half) ─────────────────────────
 const podBody = addMesh(cyl(0.52,0.56,0.58,48), matPodBody, podGrp);
@@ -605,7 +656,8 @@ window.toggleExplode=function(){
   btn.classList.toggle('on',exploded); btn.textContent=exploded?'Collapse':'Explode View';
   showTooltip(exploded?'Layers separated':'Pot reassembled');
   document.getElementById('nutrient-info').style.display=exploded?'block':'none';
-  document.getElementById('solar-info').style.display=exploded?'block':'none';
+  document.getElementById('solar-info').style.display=(exploded&&solarEnabled)?'block':'none';
+  document.getElementById('battery-info').style.display=exploded?'block':'none';
   const tY=exploded?exY:origY;
   animTo(botHalf, tY.botHalf); animTo(topHalf, tY.topHalf);
   animTo(memGrp,  tY.membrane);
@@ -624,6 +676,32 @@ window.toggleLatch=function(){
     const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
     doorPivot.rotation.y = srR+(targetR-srR)*e;
     podGrp.position.z    = srZ+(targetZ-srZ)*e;
+    if(p<1)requestAnimationFrame(step);
+  })(t0);
+};
+
+// ── SOLAR TOGGLE ─────────────────────────────────────────────────────────────
+window.toggleSolar=function(){
+  solarEnabled=!solarEnabled;
+  const btn=document.getElementById('btn-solar');
+  btn.classList.toggle('on',solarEnabled); btn.textContent=solarEnabled?'Solar: ON':'Solar: OFF';
+  solarGrp.visible=solarEnabled;
+  showTooltip(solarEnabled?'Solar panel active':'Solar panel hidden');
+};
+
+// ── BATTERY LATCH ─────────────────────────────────────────────────────────────
+window.toggleBattery=function(){
+  batteryOpen=!batteryOpen;
+  const btn=document.getElementById('btn-battery');
+  btn.classList.toggle('on',batteryOpen); btn.textContent=batteryOpen?'Close Battery':'Open Battery';
+  showTooltip(batteryOpen?'Battery compartment open — cell removable':'Battery sealed');
+  const targetR=batteryOpen?Math.PI/2:0, srR=batteryDoorPivot.rotation.y;
+  const targetZ=batteryOpen?-0.35:0, srZ=batteryGrp.position.z;
+  const t0=performance.now(), dur=650;
+  (function step(t){
+    const p=Math.min((t-t0)/dur,1), e=1-Math.pow(1-p,3);
+    batteryDoorPivot.rotation.y = srR+(targetR-srR)*e;
+    batteryGrp.position.z    = srZ+(targetZ-srZ)*e;
     if(p<1)requestAnimationFrame(step);
   })(t0);
 };
